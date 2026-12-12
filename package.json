@@ -1,0 +1,19 @@
+{
+  "name": "react19-migration-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted service that upgrades React 18 repositories to React 19 with OpenRewrite recipes plus a Claude fix-up agent, and opens pull requests for human review.",
+  "workspaces": [
+    "packages/recipes",
+    "packages/service"
+  ],
+  "scripts": {
+    "build": "npm run build -w packages/recipes && npm run build -w packages/service",
+    "test": "npm test -w packages/recipes && npm test -w packages/service",
+    "start": "node packages/service/dist/cli.js serve"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "UNLICENSED"
+}

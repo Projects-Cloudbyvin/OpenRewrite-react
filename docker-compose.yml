@@ -1,0 +1,21 @@
+# Single-host deployment. `cp .env.example .env`, fill it in, then: docker compose up -d --build
+services:
+  migrator:
+    build: .
+    image: react19-migration-agent:latest
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    ports:
+      - "127.0.0.1:8080:8080"   # keep private; put your SSO proxy / VPN in front
+    volumes:
+      - migrator-data:/data
+      # GitHub App key (if using an App): mount read-only and set GITHUB_APP_PRIVATE_KEY_FILE=/secrets/github-app.pem
+      # - ./secrets/github-app.pem:/secrets/github-app.pem:ro
+    restart: unless-stopped
+    stop_grace_period: 30m     # let running migrations finish on deploy
+    deploy:
+      resources:
+        limits: { cpus: "4", memory: 8g }
+volumes:
+  migrator-data:

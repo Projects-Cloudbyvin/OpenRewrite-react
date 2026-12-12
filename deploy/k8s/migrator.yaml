@@ -1,0 +1,84 @@
+# Kubernetes: one replica (SQLite job store on a PVC). Scale with CONCURRENCY and resources,
+# not replicas; see docs/RUNBOOK.md for moving to Postgres if you need several replicas.
+apiVersion: v1
+kind: Namespace
+metadata: { name: react19-migration }
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: migrator-secrets, namespace: react19-migration }
+type: Opaque
+stringData:
+  API_TOKEN: "replace-me"
+  ANTHROPIC_API_KEY: "replace-me"
+  GITHUB_APP_ID: "replace-me"
+  github-app.pem: |
+    -----BEGIN RSA PRIVATE KEY-----
+    replace-me
+    -----END RSA PRIVATE KEY-----
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: migrator-config, namespace: react19-migration }
+data:
+  GIT_HOST: github
+  GITHUB_API_URL: https://api.github.com
+  GITHUB_WEB_URL: https://github.com
+  GITHUB_APP_PRIVATE_KEY_FILE: /secrets/github-app.pem
+  CONCURRENCY: "4"
+  PUBLIC_URL: https://react19.internal.example.com
+  AGENT_MODEL: claude-opus-5-5
+  AGENT_EFFORT: high
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: migrator-data, namespace: react19-migration }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 100Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: migrator, namespace: react19-migration }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }          # SQLite: never two pods on the same volume
+  selector: { matchLabels: { app: migrator } }
+  template:
+    metadata: { labels: { app: migrator } }
+    spec:
+      terminationGracePeriodSeconds: 1800
+      securityContext: { runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, runAsNonRoot: true }
+      containers:
+        - name: migrator
+          image: registry.example.com/react19-migration-agent:0.1.0
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: migrator-config }
+          env:
+            - { name: DATA_DIR, value: /data }
+            - { name: API_TOKEN, valueFrom: { secretKeyRef: { name: migrator-secrets, key: API_TOKEN } } }
+            - { name: ANTHROPIC_API_KEY, valueFrom: { secretKeyRef: { name: migrator-secrets, key: ANTHROPIC_API_KEY } } }
+            - { name: GITHUB_APP_ID, valueFrom: { secretKeyRef: { name: migrator-secrets, key: GITHUB_APP_ID } } }
+          resources:
+            requests: { cpu: "4", memory: 8Gi }
+            limits: { cpu: "8", memory: 16Gi }
+          readinessProbe: { httpGet: { path: /healthz, port: 8080 } }
+          livenessProbe: { httpGet: { path: /healthz, port: 8080 }, periodSeconds: 30 }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: github-key, mountPath: /secrets, readOnly: true }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: migrator-data }
+        - name: github-key
+          secret: { secretName: migrator-secrets, items: [{ key: github-app.pem, path: github-app.pem }] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: migrator, namespace: react19-migration }
+spec:
+  selector: { app: migrator }
+  ports: [{ port: 80, targetPort: 8080 }]
+# Expose through your internal ingress with SSO; do not put this on the public internet.
