@@ -106,6 +106,11 @@ export class JobStore {
         return Number(r.changes);
     }
 
+    /** Every repository that has ever had a job. */
+    knownRepos(): Set<string> {
+        return new Set((this.db.prepare(`SELECT DISTINCT repo FROM jobs`).all() as any[]).map(r => r.repo));
+    }
+
     get(id: number): Job | undefined {
         const row = this.db.prepare(`SELECT * FROM jobs WHERE id = ?`).get(id) as any;
         return row ? toJob(row) : undefined;

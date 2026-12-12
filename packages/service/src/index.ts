@@ -8,3 +8,4 @@ export * from './githost/local';
 export * from './pipeline/agent';
 export * from './pipeline/migrate';
 export * from './pipeline/pr-body';
+export * from './repos-file';

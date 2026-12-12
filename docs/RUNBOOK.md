@@ -2,43 +2,11 @@
 
 ## 1. One-time setup
 
-### GitHub App (recommended over a PAT)
-
-1. Org settings → Developer settings → GitHub Apps → **New GitHub App**. No webhook.
-2. Repository permissions: **Contents: Read & write**, **Pull requests: Read & write**, **Metadata: Read**. Nothing else; in particular no Administration permission.
-3. Install it on the target repositories (or all repositories) and generate a private key.
-4. Set `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY_FILE` (mounted secret).
-
-GitHub Enterprise Server: set `GITHUB_API_URL=https://<host>/api/v3` and `GITHUB_WEB_URL=https://<host>`.
-
-For a pilot, a fine-grained PAT with the same permissions on the pilot repos works (`GITHUB_TOKEN`).
-
-### Branch protection (required)
-
-Create an org-level ruleset for the default branch: require a pull request with ≥1 approval, require status checks, dismiss stale approvals on push, and no bypass for the app. See docs/APPROACH.md, "Human review is enforced by the host".
-
-Create the labels `react-19`, `automated-migration` and `needs-human` (GitHub creates missing labels on first use; creating them up front lets you pick colors).
-
-### Anthropic
-
-Create an API key for a dedicated workspace with a spend limit, and set `ANTHROPIC_API_KEY`. If your organization uses zero data retention, also set `AGENT_MESSAGE_THREADS=false`.
-
-### Deploy
-
-- Single host: `docker compose up -d --build` (see `docker-compose.yml`).
-- Kubernetes: edit and apply `deploy/k8s/migrator.yaml`. It runs one replica with a PVC; the `Recreate` strategy is intentional.
-
-Sizing: each concurrent job needs about 1 CPU and 2 GB RAM, plus disk for one clone and `node_modules`. Start with `CONCURRENCY=2`, then raise it.
-
-The workers need outbound access to your git host, your npm registry (a private registry needs `NPM_CONFIG_USERCONFIG` mounted) and `api.anthropic.com`.
+Installation, GitHub App, branch protection, Anthropic key and the deploy options are covered in [DEPLOYMENT.md](DEPLOYMENT.md). Day-to-day use (the `repos.txt` list, reviewing PRs) is in [USER_GUIDE.md](USER_GUIDE.md).
 
 ## 2. Running a wave
 
-```bash
-# repos.txt: one "owner/name" per line
-jq -R -s 'split("\n") | map(select(length>0)) | {repos: .}' repos.txt \
-  | curl -X POST "$URL/api/jobs" -H "Authorization: Bearer $API_TOKEN" -H 'Content-Type: application/json' -d @-
-```
+Add the wave's repositories to `repos.txt` under a comment header (e.g. `# --- Wave 2 ---`). The running service queues them within `REPOS_FILE_POLL_SEC`; on Kubernetes, update the `migrator-repos` ConfigMap first. Check progress with `node packages/service/dist/cli.js list` or the dashboard.
 
 Watch the dashboard. When the wave is done:
 

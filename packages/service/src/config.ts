@@ -14,6 +14,8 @@ const Env = z.object({
     PUBLIC_URL: z.string().optional(),
     API_TOKEN: z.string().min(16, 'API_TOKEN must be at least 16 characters'),
     CONCURRENCY: z.coerce.number().int().min(1).max(64).default(2),
+    REPOS_FILE: z.string().default('./repos.txt'),
+    REPOS_FILE_POLL_SEC: z.coerce.number().int().min(0).default(60),
 
     GIT_HOST: z.enum(['github', 'local']).default('github'),
     GITHUB_API_URL: z.string().default('https://api.github.com'),

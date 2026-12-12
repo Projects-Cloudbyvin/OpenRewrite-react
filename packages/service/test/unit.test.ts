@@ -10,6 +10,7 @@ import {GitHubHost, parseRepo} from '../src/githost/github';
 import {needsHuman, PrFacts, renderPrBody} from '../src/pipeline/pr-body';
 import {createServer} from '../src/server';
 import {stripCredentials} from '../src/pipeline/workspace';
+import {parseReposFile, syncReposFile} from '../src/repos-file';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'r19-unit-'));
 const TOKEN = 'test-token-0123456789';
@@ -39,6 +40,25 @@ describe('exec', () => {
         expect(redact('fatal: https://x-access-token:ghs_abcdefghijklmnop@github.com/a/b.git'))
             .toBe('fatal: https://***:***@github.com/a/b.git');
         expect(redact('token ghp_abcdefghijklmnopqrstu')).toBe('token ghp_***');
+    });
+});
+
+describe('repos file', () => {
+    test('parses comments, blank lines and duplicates', () => {
+        expect(parseReposFile('# header\n\nacme/web   # pilot\n  acme/admin\nacme/web\n#acme/old\nacme/x#y\n')).toEqual(['acme/web', 'acme/admin', 'acme/x#y']);
+    });
+    test('sync queues only repositories that never had a job', () => {
+        const dir = tmp();
+        const file = path.join(dir, 'repos.txt');
+        const store = new JobStore(path.join(dir, 'jobs.sqlite'));
+        fs.writeFileSync(file, '# my repos\nacme/a\n');
+        expect(syncReposFile(file, store)).toEqual({queued: ['acme/a'], known: 0, total: 1});
+        store.finish(store.claimNext()!.id, 'pr_opened', {prUrl: 'u'});
+        fs.appendFileSync(file, 'acme/b\n');
+        expect(syncReposFile(file, store)).toEqual({queued: ['acme/b'], known: 1, total: 2});
+        expect(syncReposFile(file, store).queued).toEqual([]);
+        expect(syncReposFile(path.join(dir, 'missing.txt'), store).total).toBe(0);
+        store.close();
     });
 });
 

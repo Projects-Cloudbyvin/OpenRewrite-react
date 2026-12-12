@@ -29,6 +29,17 @@ data:
   PUBLIC_URL: https://react19.internal.example.com
   AGENT_MODEL: claude-opus-5-5
   AGENT_EFFORT: high
+  REPOS_FILE: /config/repos.txt
+---
+# The repository list. Update with:
+#   kubectl -n react19-migration create configmap migrator-repos --from-file=repos.txt --dry-run=client -o yaml | kubectl apply -f -
+# Kubernetes refreshes the mounted file within about a minute; the service then queues new entries.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: migrator-repos, namespace: react19-migration }
+data:
+  repos.txt: |
+    # One repository per line (owner/name). See repos.txt in the repository for the format.
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -69,7 +80,10 @@ spec:
           volumeMounts:
             - { name: data, mountPath: /data }
             - { name: github-key, mountPath: /secrets, readOnly: true }
+            - { name: repos, mountPath: /config, readOnly: true }
       volumes:
+        - name: repos
+          configMap: { name: migrator-repos }
         - name: data
           persistentVolumeClaim: { claimName: migrator-data }
         - name: github-key

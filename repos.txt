@@ -1,0 +1,35 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Repositories to migrate from React 18 to React 19
+# ─────────────────────────────────────────────────────────────────────────────
+#
+#  One repository per line. This file is the list the service tracks.
+#
+#  Format
+#    GitHub / GitHub Enterprise:   owner/name             e.g.  acme/web-app
+#                                  or the full https URL  e.g.  https://github.com/acme/web-app
+#    Local trial (GIT_HOST=local): path to a git repo     e.g.  /srv/git/web-app.git
+#
+#  Rules
+#    - Lines starting with # are comments; text after " #" on a line is a comment too.
+#    - Blank lines are ignored; duplicate lines are counted once.
+#    - Adding a line queues that repository once. A repository that has already been
+#      processed is not run again just because it is in this file; to re-run it, use
+#      "Retry" (POST /api/jobs/<id>/retry).
+#    - Deleting a line does not cancel a job or close its pull request.
+#    - To pause a repository before it starts, comment it out.
+#
+#  How it is picked up
+#    - The running service (serve) re-reads this file every REPOS_FILE_POLL_SEC seconds
+#      (default 60) and queues new entries automatically.
+#    - Or run once:   node packages/service/dist/cli.js run      (processes new entries, then exits)
+#    - Check status:  node packages/service/dist/cli.js list
+#
+#  Tip: group repositories by wave with comment headers, e.g.
+#    # --- Pilot ---
+#    acme/web-app        # owner: team-frontend
+#
+#  See docs/USER_GUIDE.md for the full walkthrough.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# --- Pilot ---
+

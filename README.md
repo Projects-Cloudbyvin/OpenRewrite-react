@@ -17,7 +17,14 @@ repo list ──► queue ──► worker: clone → install → baseline typec
 - **Never trusted blindly.** After the agent finishes, the service rescans and typechecks itself. The PR states exactly what is left.
 - **Humans merge.** Branch protection on the git host enforces review; the bot has no merge code path.
 
-Read [docs/APPROACH.md](docs/APPROACH.md) for the design and rollout plan, [docs/RUNBOOK.md](docs/RUNBOOK.md) to operate it.
+## Documentation
+
+| Doc | For |
+|---|---|
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | **Start here.** Install, try it locally, manage `repos.txt`, run, track progress, review PRs |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Deploying on a CI runner, Docker Compose VM or Kubernetes; GitHub App; branch protection; SSO |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operating it: waves, failures, backups |
+| [docs/APPROACH.md](docs/APPROACH.md) | Design, security model, rollout plan, extending |
 
 ## Layout
 
@@ -27,6 +34,7 @@ Read [docs/APPROACH.md](docs/APPROACH.md) for the design and rollout plan, [docs
 | `packages/service` | The service: job queue (SQLite), worker pool, migration pipeline, Claude agent, GitHub integration, API, dashboard |
 | `Dockerfile`, `docker-compose.yml` | Single-host deployment |
 | `deploy/k8s/migrator.yaml` | Kubernetes deployment |
+| `repos.txt` | **The list of repositories to migrate**: add one per line; the service tracks it |
 | `.env.example` | Every configuration option, documented |
 
 ## Quick start (local trial, no GitHub, no API key)
@@ -34,7 +42,8 @@ Read [docs/APPROACH.md](docs/APPROACH.md) for the design and rollout plan, [docs
 ```bash
 npm install && npm run build
 export API_TOKEN=$(openssl rand -hex 16) GIT_HOST=local DATA_DIR=./data
-node packages/service/dist/cli.js run /path/to/some-react18-repo   # any local git repo
+echo /path/to/some-react18-repo >> repos.txt                         # any local git repo
+node packages/service/dist/cli.js run                               # processes new entries in repos.txt
 cat data/local-prs/*.md                                             # the PR it would open
 open data/reports/1/report.html                                     # side-by-side diff report
 ```
@@ -46,12 +55,11 @@ With no `ANTHROPIC_API_KEY`, the agent step is skipped ("codemod-only mode") and
 ```bash
 cp .env.example .env     # set API_TOKEN, GITHUB_TOKEN (or GitHub App), ANTHROPIC_API_KEY
 docker compose up -d --build
-curl -X POST localhost:8080/api/jobs -H "Authorization: Bearer $API_TOKEN" \
-     -H 'Content-Type: application/json' -d '{"repos": ["acme/web-app", "acme/admin"]}'
+echo "acme/web-app" >> repos.txt     # picked up by the running service within a minute
 open "http://localhost:8080/?token=$API_TOKEN"     # dashboard
 ```
 
-Or one-shot from a CI runner or laptop: `node packages/service/dist/cli.js run repos.txt`.
+Or one-shot from a CI runner or laptop: `node packages/service/dist/cli.js run`. Repositories can also be queued over the API (below).
 
 ## API
 
@@ -72,7 +80,7 @@ All routes need `Authorization: Bearer $API_TOKEN` (the browser dashboard: open 
 ```bash
 npm install
 npm run build
-npm test                                          # recipes (15) + service unit/agent tests (18)
+npm test                                          # recipes (15) + service unit/agent tests (20)
 E2E=1 E2E_REMOTES=/dir/with/bare/repos npx jest -w packages/service test/e2e.test.ts   # full pipeline
 ```
 

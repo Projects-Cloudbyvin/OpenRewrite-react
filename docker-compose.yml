@@ -6,10 +6,12 @@ services:
     env_file: .env
     environment:
       DATA_DIR: /data
+      REPOS_FILE: /config/repos.txt
     ports:
       - "127.0.0.1:8080:8080"   # keep private; put your SSO proxy / VPN in front
     volumes:
       - migrator-data:/data
+      - ./repos.txt:/config/repos.txt:ro   # edit repos.txt on the host; picked up within REPOS_FILE_POLL_SEC
       # GitHub App key (if using an App): mount read-only and set GITHUB_APP_PRIVATE_KEY_FILE=/secrets/github-app.pem
       # - ./secrets/github-app.pem:/secrets/github-app.pem:ro
     restart: unless-stopped
